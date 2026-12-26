@@ -3,10 +3,11 @@
 
   interface Props {
     climb: ClimbWithRoute;
+    onEdit?: (climb: ClimbWithRoute) => void;
     onDelete?: (id: number) => void;
   }
 
-  let { climb, onDelete }: Props = $props();
+  let { climb, onEdit, onDelete }: Props = $props();
 
   function formatDate(dateStr: string): string {
     return new Date(dateStr).toLocaleDateString(undefined, {
@@ -37,11 +38,16 @@
     <p class="notes">{climb.notes}</p>
   {/if}
 
-  {#if onDelete}
-    <button class="delete-btn" onclick={() => onDelete(climb.id)}>
-      Delete
-    </button>
-  {/if}
+  <div class="actions">
+    {#if onEdit}
+      <button class="edit-btn" onclick={() => onEdit(climb)}> Edit </button>
+    {/if}
+    {#if onDelete}
+      <button class="delete-btn" onclick={() => onDelete(climb.id)}>
+        Delete
+      </button>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -111,15 +117,36 @@
     font-style: italic;
   }
 
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .edit-btn,
   .delete-btn {
-    margin-top: 0.5rem;
     padding: 0.25rem 0.5rem;
     font-size: 0.75rem;
     background: transparent;
-    border: 1px solid var(--danger-color, #ff6b6b);
-    color: var(--danger-color, #ff6b6b);
+    border: 1px solid;
     border-radius: 4px;
     cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .edit-btn {
+    border-color: var(--accent-color, #646cff);
+    color: var(--accent-color, #646cff);
+  }
+
+  .edit-btn:hover {
+    background: var(--accent-color, #646cff);
+    color: #fff;
+  }
+
+  .delete-btn {
+    border-color: var(--danger-color, #ff6b6b);
+    color: var(--danger-color, #ff6b6b);
   }
 
   .delete-btn:hover {

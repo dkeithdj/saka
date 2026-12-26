@@ -1,11 +1,25 @@
 <script lang="ts">
-  import { getGyms, createGym, getGym } from "./lib/api/gyms";
-  import { getRoutes, createRoute, getRoute } from "./lib/api/routes";
+  import {
+    getGyms,
+    createGym,
+    getGym,
+    updateGym,
+    deleteGym,
+  } from "./lib/api/gyms";
+  import {
+    getRoutes,
+    createRoute,
+    getRoute,
+    deleteRoute,
+  } from "./lib/api/routes";
   import { getRecentClimbs, deleteClimb } from "./lib/api/climbs";
   import GymCard from "./lib/components/GymCard.svelte";
   import RouteCard from "./lib/components/RouteCard.svelte";
   import ClimbCard from "./lib/components/ClimbCard.svelte";
   import LogClimbModal from "./lib/components/LogClimbModal.svelte";
+  import EditGymModal from "./lib/components/EditGymModal.svelte";
+  import EditRouteModal from "./lib/components/EditRouteModal.svelte";
+  import EditClimbModal from "./lib/components/EditClimbModal.svelte";
   import type {
     Gym,
     GymWithRoutes,
@@ -31,6 +45,12 @@
   let showLogClimbModal: boolean = $state(false);
   let showAddGymForm: boolean = $state(false);
   let showAddRouteForm: boolean = $state(false);
+
+  // Edit modal state
+  let showEditGymModal: boolean = $state(false);
+  let showEditRouteModal: boolean = $state(false);
+  let showEditClimbModal: boolean = $state(false);
+  let climbToEdit: ClimbWithRoute | null = $state(null);
 
   // Form state
   let newGymName: string = $state("");
@@ -178,6 +198,66 @@
       error = e instanceof Error ? e.message : "Failed to delete climb";
     }
   }
+
+  // Edit handlers
+  async function handleEditGymSuccess() {
+    showEditGymModal = false;
+    if (selectedGym) {
+      selectedGym = await getGym(selectedGym.id);
+    }
+    await loadGyms();
+  }
+
+  async function handleEditRouteSuccess() {
+    showEditRouteModal = false;
+    if (selectedRoute) {
+      selectedRoute = await getRoute(selectedRoute.id);
+    }
+    if (selectedGym) {
+      gymRoutes = await getRoutes(selectedGym.id);
+    }
+  }
+
+  function handleEditClimb(climb: ClimbWithRoute) {
+    climbToEdit = climb;
+    showEditClimbModal = true;
+  }
+
+  async function handleEditClimbSuccess() {
+    showEditClimbModal = false;
+    climbToEdit = null;
+    await loadClimbs();
+  }
+
+  // Delete handlers
+  async function handleDeleteGym() {
+    if (!selectedGym) return;
+    if (!confirm(`Delete "${selectedGym.name}" and all its routes?`)) return;
+
+    try {
+      await deleteGym(selectedGym.id);
+      selectedGym = null;
+      currentView = "gyms";
+      await loadGyms();
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Failed to delete gym";
+    }
+  }
+
+  async function handleDeleteRoute() {
+    if (!selectedRoute || !selectedGym) return;
+    if (!confirm(`Delete "${selectedRoute.name}"?`)) return;
+
+    try {
+      await deleteRoute(selectedRoute.id);
+      selectedRoute = null;
+      currentView = "gym-detail";
+      gymRoutes = await getRoutes(selectedGym.id);
+      selectedGym = await getGym(selectedGym.id);
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Failed to delete route";
+    }
+  }
 </script>
 
 <main>
@@ -285,17 +365,28 @@
               <p class="subtitle">{selectedGym.location}</p>
             {/if}
           </div>
-          <button
-            class="btn-primary"
-            onclick={() => (showAddRouteForm = !showAddRouteForm)}
-          >
-            {showAddRouteForm ? "Cancel" : "+ Add Route"}
-          </button>
+          <div class="header-actions">
+            <button
+              class="btn-secondary"
+              onclick={() => (showEditGymModal = true)}
+            >
+              Edit
+            </button>
+            <button
+              class="btn-primary"
+              onclick={() => (showAddRouteForm = !showAddRouteForm)}
+            >
+              {showAddRouteForm ? "Cancel" : "+ Add Route"}
+            </button>
+          </div>
         </div>
 
         <p class="gym-meta">
           <span class="badge">{selectedGym.grading_system}</span>
           <span>{selectedGym.route_count} routes</span>
+          <button class="delete-link" onclick={handleDeleteGym}
+            >Delete gym</button
+          >
         </p>
 
         {#if showAddRouteForm}
@@ -340,6 +431,18 @@
           <div class="route-header-detail">
             <h2>{selectedRoute.name}</h2>
             <span class="difficulty-badge">{selectedRoute.difficulty}</span>
+          </div>
+
+          <div class="route-actions">
+            <button
+              class="btn-secondary"
+              onclick={() => (showEditRouteModal = true)}
+            >
+              Edit Route
+            </button>
+            <button class="btn-danger-outline" onclick={handleDeleteRoute}>
+              Delete
+            </button>
           </div>
 
           <div class="route-status">
@@ -388,7 +491,11 @@
         {:else}
           <div class="climb-list">
             {#each recentClimbs as climb (climb.id)}
-              <ClimbCard {climb} onDelete={handleDeleteClimb} />
+              <ClimbCard
+                {climb}
+                onEdit={handleEditClimb}
+                onDelete={handleDeleteClimb}
+              />
             {/each}
           </div>
         {/if}
@@ -396,11 +503,39 @@
     {/if}
   </div>
 
+  <!-- Modals -->
   {#if showLogClimbModal && selectedRoute}
     <LogClimbModal
       route={selectedRoute}
       onClose={() => (showLogClimbModal = false)}
       onSuccess={handleClimbLogged}
+    />
+  {/if}
+
+  {#if showEditGymModal && selectedGym}
+    <EditGymModal
+      gym={selectedGym}
+      onClose={() => (showEditGymModal = false)}
+      onSuccess={handleEditGymSuccess}
+    />
+  {/if}
+
+  {#if showEditRouteModal && selectedRoute}
+    <EditRouteModal
+      route={selectedRoute}
+      onClose={() => (showEditRouteModal = false)}
+      onSuccess={handleEditRouteSuccess}
+    />
+  {/if}
+
+  {#if showEditClimbModal && climbToEdit}
+    <EditClimbModal
+      climb={climbToEdit}
+      onClose={() => {
+        showEditClimbModal = false;
+        climbToEdit = null;
+      }}
+      onSuccess={handleEditClimbSuccess}
     />
   {/if}
 </main>
@@ -498,6 +633,11 @@
     margin: 0;
   }
 
+  .header-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
   .subtitle {
     color: #888;
     margin: 0.25rem 0 0 0;
@@ -531,6 +671,37 @@
 
   .btn-primary:hover {
     background: #535bf2;
+  }
+
+  .btn-secondary {
+    padding: 0.5rem 1rem;
+    background: #333;
+    border: 1px solid #444;
+    color: #fff;
+    font-size: 0.95rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover {
+    background: #444;
+  }
+
+  .btn-danger-outline {
+    padding: 0.5rem 1rem;
+    background: transparent;
+    border: 1px solid #ff6b6b;
+    color: #ff6b6b;
+    font-size: 0.95rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-danger-outline:hover {
+    background: #ff6b6b;
+    color: #fff;
   }
 
   .btn-large {
@@ -592,6 +763,20 @@
     font-size: 0.85rem;
   }
 
+  .delete-link {
+    background: none;
+    border: none;
+    color: #ff6b6b;
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 0;
+    margin-left: auto;
+  }
+
+  .delete-link:hover {
+    text-decoration: underline;
+  }
+
   .route-detail {
     padding: 1rem 0;
   }
@@ -605,6 +790,12 @@
 
   .route-header-detail h2 {
     margin: 0;
+  }
+
+  .route-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
   }
 
   .difficulty-badge {
