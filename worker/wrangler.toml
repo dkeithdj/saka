@@ -1,0 +1,10 @@
+name = "saka"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "saka"
+# Run `pnpm wrangler d1 create saka` to get your database_id, then replace below
+database_id = "placeholder-run-wrangler-d1-create-saka"
+migrations_dir = "migrations"

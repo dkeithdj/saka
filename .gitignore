@@ -181,3 +181,9 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 data
+
+# Local tool state
+.wrangler/
+.DS_Store
+.claude/settings.local.json
+graphify-out/
