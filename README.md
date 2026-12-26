@@ -16,14 +16,14 @@ A simple app to track your bouldering progress. Log your climbs, track routes at
 - **Vite** for development and building
 - **pnpm** as package manager
 
-### Backend
-- **FastAPI** for REST API
-- **SQLAlchemy** with async SQLite
-- **Python 3.13+**
-- **uv** for dependency management
+### API
+- **Hono** with TypeScript
+- **SQLite**: Cloudflare D1 on Workers, `node:sqlite` on plain Node
+
+The original FastAPI version is still in `backend/` but is no longer used.
 
 ### Development
-- **Nix Flakes** for reproducible dev environment
+- **Nix Flakes** for an optional dev environment
 - **Just** as task runner
 
 ## Project Structure
@@ -39,59 +39,27 @@ A simple app to track your bouldering progress. Log your climbs, track routes at
 │   │   ├── App.svelte     # Main application
 │   │   └── main.ts        # Entry point
 │   └── ...
-├── backend/                # FastAPI backend
-│   ├── src/saka/
-│   │   ├── models/        # SQLAlchemy models
-│   │   ├── schemas/       # Pydantic schemas
-│   │   ├── services/      # Business logic
-│   │   ├── routers/       # API endpoints
-│   │   ├── database.py    # Database config
-│   │   └── main.py        # FastAPI app
-│   └── ...
+├── worker/                 # Hono API
+│   ├── src/
+│   │   ├── routes/        # API route handlers
+│   │   ├── index.ts       # Cloudflare Workers entry point
+│   │   └── server.ts      # Node entry point
+│   └── migrations/        # SQL migrations
+├── backend/                # Original FastAPI backend (unused)
 ├── justfile               # Task runner commands
 └── flake.nix              # Nix dev environment
 ```
 
 ## Getting Started
 
-### Using Nix (Recommended)
+You need Node 22+, pnpm and [just](https://github.com/casey/just). If you use Nix, `nix develop` provides them.
 
 ```sh
-nix develop
+just setup       # Install worker and frontend dependencies
+just db-migrate  # Create the local database
+just worker      # Start the API on http://localhost:8787
+just frontend    # Start the UI on http://localhost:5173 (separate terminal)
 ```
-
-This sets up Python, Node.js, and all dependencies automatically.
-
-### Using Just
-
-```sh
-just --list      # Show all commands
-just setup       # Setup backend and frontend
-just backend     # Start backend server
-just frontend    # Start frontend dev server
-```
-
-### Manual Setup
-
-#### Backend
-
-```sh
-cd backend
-uv venv && uv sync
-uv run uvicorn saka.main:app --reload
-```
-
-API available at http://localhost:8000
-
-#### Frontend
-
-```sh
-cd frontend
-pnpm install
-pnpm dev
-```
-
-App available at http://localhost:5173
 
 ## API Endpoints
 
@@ -110,26 +78,15 @@ App available at http://localhost:5173
 | GET | `/api/climbs` | List climbs |
 | POST | `/api/climbs` | Log a climb |
 | GET | `/api/climbs/recent` | Get recent climbs |
+| GET | `/api/climbs/{id}` | Get a climb |
+| PATCH | `/api/climbs/{id}` | Update a climb |
 | DELETE | `/api/climbs/{id}` | Delete a climb |
-
-API docs: http://localhost:8000/docs
 
 ## Development
 
-### Linting & Formatting
-
 ```sh
-just lint-backend      # Run ruff linter
-just format-backend    # Format Python code
-just check-frontend    # TypeScript type check
-```
-
-### Database
-
-SQLite database is stored at `backend/data/saka.db`
-
-```sh
-just reset-db          # Delete database (recreated on startup)
+just check-frontend  # Type check the frontend
+just db-reset        # Delete and recreate the local database
 ```
 
 ## License
